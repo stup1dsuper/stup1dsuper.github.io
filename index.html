@@ -1,14 +1,248 @@
-<script>
-const emojis = [
-    "🟥", "🟧", "🟨", "🟩", "🟦", "🟪",
-    "🦄", "🌈", "💖", "✨", "🫧",
-    "❤️", "🧡", "💛", "💚", "💙", "💜",
-    "🌦️", "☁️", "🌧️", "☀️",
-    "🌸", "🦋", "💗"
-];
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
-setInterval(() => {
-    const emoji = emojis[Math.floor(Math.random() * emojis.length)];
-    document.title = emoji;
-}, 500);
-</script>
+    <title>🌈</title>
+
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Papyrus&display=swap');
+
+        * {
+            box-sizing: border-box;
+            cursor: none;
+        }
+
+        html, body {
+            margin: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+        }
+
+        body {
+            background: #111;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+        }
+
+        /* Main content */
+        .content {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 35px;
+            z-index: 2;
+        }
+
+        .title {
+            font-family: Papyrus, fantasy;
+            color: white;
+            font-size: 42px;
+            text-align: center;
+            text-shadow:
+                0 0 10px rgba(255,255,255,0.5),
+                0 0 25px rgba(255,255,255,0.2);
+        }
+
+        .color-image {
+            width: 300px;
+            height: 300px;
+            object-fit: cover;
+            display: block;
+
+            box-shadow:
+                0 0 25px rgba(255,255,255,0.15),
+                0 0 60px rgba(255,255,255,0.08);
+
+            transition: transform 0.2s ease;
+        }
+
+        .color-image:hover {
+            transform: scale(1.025);
+        }
+
+        /* Dark vignette */
+        .vignette {
+            position: fixed;
+            inset: 0;
+            pointer-events: none;
+            z-index: 5;
+
+            background:
+                radial-gradient(
+                    ellipse at center,
+                    transparent 30%,
+                    rgba(0,0,0,0.15) 55%,
+                    rgba(0,0,0,0.65) 100%
+                );
+        }
+
+        /* Mouse glow */
+        .cursor-glow {
+            position: fixed;
+            width: 45px;
+            height: 45px;
+            border-radius: 50%;
+            pointer-events: none;
+            z-index: 10;
+
+            transform: translate(-50%, -50%);
+
+            background: rgba(255,255,255,0.8);
+
+            box-shadow:
+                0 0 10px currentColor,
+                0 0 25px currentColor,
+                0 0 50px currentColor;
+
+            mix-blend-mode: screen;
+
+            transition:
+                background 0.15s linear,
+                box-shadow 0.15s linear;
+        }
+    </style>
+</head>
+
+<body>
+
+    <div class="content">
+        <div class="title">
+            This is my favorite color
+        </div>
+
+        <img
+            id="colorImage"
+            class="color-image"
+            src="color.png"
+            alt="My favorite color"
+        >
+    </div>
+
+    <div class="vignette"></div>
+
+    <div id="cursorGlow" class="cursor-glow"></div>
+
+    <script>
+        /* =========================
+           RANDOM EMOJI TAB
+        ========================= */
+
+        const emojis = [
+            "🟥", "🟧", "🟨", "🟩", "🟦", "🟪",
+            "🦄", "🌈", "💖", "✨", "🫧",
+            "❤️", "🧡", "💛", "💚", "💙", "💜",
+            "🌦️", "☁️", "🌧️", "☀️",
+            "🌸", "🦋", "💗"
+        ];
+
+        setInterval(() => {
+            document.title =
+                emojis[Math.floor(Math.random() * emojis.length)];
+        }, 500);
+
+
+        /* =========================
+           CURSOR COLOR
+        ========================= */
+
+        const image = document.getElementById("colorImage");
+        const cursor = document.getElementById("cursorGlow");
+
+        let mouseX = window.innerWidth / 2;
+        let mouseY = window.innerHeight / 2;
+
+        document.addEventListener("mousemove", (event) => {
+            mouseX = event.clientX;
+            mouseY = event.clientY;
+
+            cursor.style.left = mouseX + "px";
+            cursor.style.top = mouseY + "px";
+
+            updateCursorColor();
+        });
+
+
+        function updateCursorColor() {
+
+            const rect = image.getBoundingClientRect();
+
+            /*
+             * Find the closest point on the image
+             * to the mouse.
+             */
+
+            const closestX = Math.max(
+                rect.left,
+                Math.min(mouseX, rect.right)
+            );
+
+            const closestY = Math.max(
+                rect.top,
+                Math.min(mouseY, rect.bottom)
+            );
+
+            const dx = mouseX - closestX;
+            const dy = mouseY - closestY;
+
+            const distance = Math.sqrt(dx * dx + dy * dy);
+
+            /*
+             * 0 = directly on image
+             * 1 = far away
+             */
+
+            const influence = Math.max(
+                0,
+                Math.min(1, 1 - distance / 500)
+            );
+
+            /*
+             * Change this to the actual dominant
+             * color of your color.png.
+             *
+             * Example below is a purple color.
+             */
+
+            const colorR = 0;
+            const colorG = 17;
+            const colorB = 128;
+
+            /*
+             * Start white and gradually become
+             * the image's color.
+             */
+
+            const r = Math.round(
+                255 + (colorR - 255) * influence
+            );
+
+            const g = Math.round(
+                255 + (colorG - 255) * influence
+            );
+
+            const b = Math.round(
+                255 + (colorB - 255) * influence
+            );
+
+            const color = `rgb(${r}, ${g}, ${b})`;
+
+            cursor.style.color = color;
+            cursor.style.background = color;
+
+            cursor.style.boxShadow = `
+                0 0 ${10 + influence * 10}px ${color},
+                0 0 ${25 + influence * 30}px ${color},
+                0 0 ${50 + influence * 70}px ${color}
+            `;
+        }
+
+        updateCursorColor();
+    </script>
+
+</body>
+</html>
