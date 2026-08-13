@@ -1,0 +1,14 @@
+<script>
+const emojis = [
+    "🟥", "🟧", "🟨", "🟩", "🟦", "🟪",
+    "🦄", "🌈", "💖", "✨", "🫧",
+    "❤️", "🧡", "💛", "💚", "💙", "💜",
+    "🌦️", "☁️", "🌧️", "☀️",
+    "🌸", "🦋", "💗"
+];
+
+setInterval(() => {
+    const emoji = emojis[Math.floor(Math.random() * emojis.length)];
+    document.title = emoji;
+}, 500);
+</script>
