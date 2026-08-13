@@ -7,7 +7,6 @@
     <title>🌈</title>
 
     <style>
-        /* Define the local font file */
         @font-face {
             font-family: 'Papyrus';
             src: url('font.woff2') format('woff2');
@@ -35,7 +34,17 @@
             position: relative;
         }
 
-        /* Main content */
+        /* Drawing Canvas in the background */
+        #paintCanvas {
+            position: fixed;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 1;
+            pointer-events: none; /* Let events pass through to register on the document */
+        }
+
+        /* Main content on top of canvas */
         .content {
             display: flex;
             flex-direction: column;
@@ -52,23 +61,31 @@
             text-shadow:
                 0 0 10px rgba(255,255,255,0.5),
                 0 0 25px rgba(255,255,255,0.2);
+            user-select: none;
         }
 
-        .color-image {
-            width: 300px;
-            height: 300px;
-            object-fit: cover;
-            display: block;
+        /* Responsive 800x800 square box */
+        .color-box {
+            width: 800px;
+            height: 800px;
+            max-width: 80vw;
+            max-height: 60vh;
+            aspect-ratio: 1 / 1;
+            
+            /* Start with your default dark blue color */
+            background-color: rgb(0, 17, 128); 
 
             box-shadow:
                 0 0 25px rgba(255,255,255,0.15),
                 0 0 60px rgba(255,255,255,0.08);
 
-            transition: transform 0.2s ease;
+            transition: 
+                transform 0.2s ease,
+                background-color 0.2s ease;
         }
 
-        .color-image:hover {
-            transform: scale(1.025);
+        .color-box:hover {
+            transform: scale(1.02);
         }
 
         /* Dark vignette */
@@ -116,17 +133,18 @@
 
 <body>
 
+    <!-- Canvas sits behind the center content, but on top of the black body background -->
+    <canvas id="paintCanvas"></canvas>
+
     <div class="content">
         <div class="title">
             This is my favorite color
         </div>
 
-        <img
-            id="colorImage"
-            class="color-image"
-            src="color.png"
-            alt="My favorite color"
-        >
+        <div
+            id="colorBox"
+            class="color-box"
+        ></div>
     </div>
 
     <div class="vignette"></div>
@@ -153,14 +171,66 @@
 
 
         /* =========================
-           CURSOR COLOR
+           COLOR VARIABLES
         ========================= */
 
-        const image = document.getElementById("colorImage");
+        const box = document.getElementById("colorBox");
         const cursor = document.getElementById("cursorGlow");
+
+        // Set initial color values (0, 17, 128)
+        let colorR = 0;
+        let colorG = 17;
+        let colorB = 128;
 
         let mouseX = window.innerWidth / 2;
         let mouseY = window.innerHeight / 2;
+
+
+        /* =========================
+           DRAWING CANVAS SETUP
+        ========================= */
+
+        const canvas = document.getElementById("paintCanvas");
+        const ctx = canvas.getContext("2d");
+
+        function resizeCanvas() {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+        }
+        window.addEventListener("resize", resizeCanvas);
+        resizeCanvas();
+
+        let isDrawing = false;
+        let lastX = 0;
+        let lastY = 0;
+
+
+        /* =========================
+           INTERACTIVE CONTROLS
+        ========================= */
+
+        // Change color when clicking the square box
+        box.addEventListener("click", () => {
+            // Generate vibrant RGB color values (minimum 100 to stay visible on dark background)
+            colorR = Math.floor(Math.random() * 155) + 100;
+            colorG = Math.floor(Math.random() * 155) + 100;
+            colorB = Math.floor(Math.random() * 155) + 100;
+
+            const newColor = `rgb(${colorR}, ${colorG}, ${colorB})`;
+            box.style.backgroundColor = newColor;
+
+            updateCursorColor();
+        });
+
+        // Track mouse position and handle drawing
+        document.addEventListener("mousedown", (event) => {
+            // If clicking directly on the box, let the color change click handle it (don't draw)
+            if (event.target === box) return;
+
+            isDrawing = true;
+            lastX = event.clientX;
+            lastY = event.clientY;
+        });
 
         document.addEventListener("mousemove", (event) => {
             mouseX = event.clientX;
@@ -170,18 +240,79 @@
             cursor.style.top = mouseY + "px";
 
             updateCursorColor();
+
+            // Handle drawing logic
+            if (isDrawing) {
+                ctx.beginPath();
+                ctx.moveTo(lastX, lastY);
+                ctx.lineTo(mouseX, mouseY);
+                ctx.strokeStyle = `rgb(${colorR}, ${colorG}, ${colorB})`;
+                ctx.lineWidth = 6;
+                ctx.lineCap = "round";
+                ctx.stroke();
+
+                lastX = mouseX;
+                lastY = mouseY;
+            }
+        });
+
+        document.addEventListener("mouseup", () => {
+            isDrawing = false;
         });
 
 
-        function updateCursorColor() {
+        /* =========================
+           MOBILE TOUCH SUPPORT
+        ========================= */
 
-            const rect = image.getBoundingClientRect();
+        document.addEventListener("touchstart", (event) => {
+            if (event.target === box) return;
+            isDrawing = true;
+            const touch = event.touches[0];
+            lastX = touch.clientX;
+            lastY = touch.clientY;
+        });
+
+        document.addEventListener("touchmove", (event) => {
+            const touch = event.touches[0];
+            mouseX = touch.clientX;
+            mouseY = touch.clientY;
+
+            cursor.style.left = mouseX + "px";
+            cursor.style.top = mouseY + "px";
+
+            updateCursorColor();
+
+            if (isDrawing) {
+                ctx.beginPath();
+                ctx.moveTo(lastX, lastY);
+                ctx.lineTo(mouseX, mouseY);
+                ctx.strokeStyle = `rgb(${colorR}, ${colorG}, ${colorB})`;
+                ctx.lineWidth = 6;
+                ctx.lineCap = "round";
+                ctx.stroke();
+
+                lastX = mouseX;
+                lastY = mouseY;
+            }
+        });
+
+        document.addEventListener("touchend", () => {
+            isDrawing = false;
+        });
+
+
+        /* =========================
+           CURSOR COLOR CALCULATION
+        ========================= */
+
+        function updateCursorColor() {
+            const rect = box.getBoundingClientRect();
 
             /*
-             * Find the closest point on the image
+             * Find the closest point on the box
              * to the mouse.
              */
-
             const closestX = Math.max(
                 rect.left,
                 Math.min(mouseX, rect.right)
@@ -198,31 +329,18 @@
             const distance = Math.sqrt(dx * dx + dy * dy);
 
             /*
-             * 0 = directly on image
+             * 0 = directly on box
              * 1 = far away
              */
-
             const influence = Math.max(
                 0,
                 Math.min(1, 1 - distance / 500)
             );
 
             /*
-             * Change this to the actual dominant
-             * color of your color.png.
-             *
-             * Example below is a purple color.
-             */
-
-            const colorR = 0;
-            const colorG = 17;
-            const colorB = 128;
-
-            /*
              * Start white and gradually become
-             * the image's color.
+             * the box's current color.
              */
-
             const r = Math.round(
                 255 + (colorR - 255) * influence
             );
