@@ -1,372 +1,54 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-
-    <title>🌈</title>
-
-    <style>
-        @font-face {
-            font-family: 'Papyrus';
-            src: url('font.woff2') format('woff2');
-            font-weight: normal;
-            font-style: normal;
-        }
-
-        * {
-            box-sizing: border-box;
-            cursor: none;
-        }
-
-        html, body {
-            margin: 0;
-            width: 100%;
-            height: 100%;
-            overflow: hidden;
-        }
-
-        body {
-            background: #111;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            position: relative;
-        }
-
-        /* Drawing Canvas in the background */
-        #paintCanvas {
-            position: fixed;
-            inset: 0;
-            width: 100%;
-            height: 100%;
-            z-index: 1;
-            pointer-events: none; /* Let events pass through to register on the document */
-        }
-
-        /* Main content on top of canvas */
-        .content {
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            gap: 35px;
-            z-index: 2;
-        }
-
-        .title {
-            font-family: 'Papyrus', fantasy;
-            color: white;
-            font-size: 42px;
-            text-align: center;
-            text-shadow:
-                0 0 10px rgba(255,255,255,0.5),
-                0 0 25px rgba(255,255,255,0.2);
-            user-select: none;
-        }
-
-        /* Responsive 800x800 square box */
-        .color-box {
-            width: 800px;
-            height: 800px;
-            max-width: 80vw;
-            max-height: 60vh;
-            aspect-ratio: 1 / 1;
-            
-            /* Start with your default dark blue color */
-            background-color: rgb(0, 17, 128); 
-
-            box-shadow:
-                0 0 25px rgba(255,255,255,0.15),
-                0 0 60px rgba(255,255,255,0.08);
-
-            transition: 
-                transform 0.2s ease,
-                background-color 0.2s ease;
-        }
-
-        .color-box:hover {
-            transform: scale(1.02);
-        }
-
-        /* Dark vignette */
-        .vignette {
-            position: fixed;
-            inset: 0;
-            pointer-events: none;
-            z-index: 5;
-
-            background:
-                radial-gradient(
-                    ellipse at center,
-                    transparent 30%,
-                    rgba(0,0,0,0.15) 55%,
-                    rgba(0,0,0,0.65) 100%
-                );
-        }
-
-        /* Mouse glow */
-        .cursor-glow {
-            position: fixed;
-            width: 45px;
-            height: 45px;
-            border-radius: 50%;
-            pointer-events: none;
-            z-index: 10;
-
-            transform: translate(-50%, -50%);
-
-            background: rgba(255,255,255,0.8);
-
-            box-shadow:
-                0 0 10px currentColor,
-                0 0 25px currentColor,
-                0 0 50px currentColor;
-
-            mix-blend-mode: screen;
-
-            transition:
-                background 0.15s linear,
-                box-shadow 0.15s linear;
-        }
-    </style>
-</head>
-
-<body>
-
-    <!-- Canvas sits behind the center content, but on top of the black body background -->
-    <canvas id="paintCanvas"></canvas>
-
-    <div class="content">
-        <div class="title">
-            Square box full of colors
-        </div>
-
-        <div
-            id="colorBox"
-            class="color-box"
-        ></div>
-    </div>
-
-    <div class="vignette"></div>
-
-    <div id="cursorGlow" class="cursor-glow"></div>
-
-    <script>
-        /* =========================
-           RANDOM EMOJI TAB
-        ========================= */
-
-        const emojis = [
-            "🟥", "🟧", "🟨", "🟩", "🟦", "🟪",
-            "🦄", "🌈", "💖", "✨", "🫧",
-            "❤️", "🧡", "💛", "💚", "💙", "💜",
-            "🌦️", "☁️", "🌧️", "☀️",
-            "🌸", "🦋", "💗"
-        ];
-
-        setInterval(() => {
-            document.title =
-                emojis[Math.floor(Math.random() * emojis.length)];
-        }, 500);
-
-
-        /* =========================
-           COLOR VARIABLES
-        ========================= */
-
-        const box = document.getElementById("colorBox");
-        const cursor = document.getElementById("cursorGlow");
-
-        // Set initial color values (0, 17, 128)
-        let colorR = 0;
-        let colorG = 17;
-        let colorB = 128;
-
-        let mouseX = window.innerWidth / 2;
-        let mouseY = window.innerHeight / 2;
-
-
-        /* =========================
-           DRAWING CANVAS SETUP
-        ========================= */
-
-        const canvas = document.getElementById("paintCanvas");
-        const ctx = canvas.getContext("2d");
-
-        function resizeCanvas() {
-            canvas.width = window.innerWidth;
-            canvas.height = window.innerHeight;
-        }
-        window.addEventListener("resize", resizeCanvas);
-        resizeCanvas();
-
-        let isDrawing = false;
-        let lastX = 0;
-        let lastY = 0;
-
-
-        /* =========================
-           INTERACTIVE CONTROLS
-        ========================= */
-
-        // Change color when clicking the square box
-        box.addEventListener("click", () => {
-            // Generate vibrant RGB color values (minimum 100 to stay visible on dark background)
-            colorR = Math.floor(Math.random() * 155) + 100;
-            colorG = Math.floor(Math.random() * 155) + 100;
-            colorB = Math.floor(Math.random() * 155) + 100;
-
-            const newColor = `rgb(${colorR}, ${colorG}, ${colorB})`;
-            box.style.backgroundColor = newColor;
-
-            updateCursorColor();
-        });
-
-        // Track mouse position and handle drawing
-        document.addEventListener("mousedown", (event) => {
-            // If clicking directly on the box, let the color change click handle it (don't draw)
-            if (event.target === box) return;
-
-            isDrawing = true;
-            lastX = event.clientX;
-            lastY = event.clientY;
-        });
-
-        document.addEventListener("mousemove", (event) => {
-            mouseX = event.clientX;
-            mouseY = event.clientY;
-
-            cursor.style.left = mouseX + "px";
-            cursor.style.top = mouseY + "px";
-
-            updateCursorColor();
-
-            // Handle drawing logic
-            if (isDrawing) {
-                ctx.beginPath();
-                ctx.moveTo(lastX, lastY);
-                ctx.lineTo(mouseX, mouseY);
-                ctx.strokeStyle = `rgb(${colorR}, ${colorG}, ${colorB})`;
-                ctx.lineWidth = 6;
-                ctx.lineCap = "round";
-                ctx.stroke();
-
-                lastX = mouseX;
-                lastY = mouseY;
-            }
-        });
-
-        document.addEventListener("mouseup", () => {
-            isDrawing = false;
-        });
-
-
-        /* =========================
-           MOBILE TOUCH SUPPORT
-        ========================= */
-
-        document.addEventListener("touchstart", (event) => {
-            if (event.target === box) return;
-            isDrawing = true;
-            const touch = event.touches[0];
-            lastX = touch.clientX;
-            lastY = touch.clientY;
-        });
-
-        document.addEventListener("touchmove", (event) => {
-            const touch = event.touches[0];
-            mouseX = touch.clientX;
-            mouseY = touch.clientY;
-
-            cursor.style.left = mouseX + "px";
-            cursor.style.top = mouseY + "px";
-
-            updateCursorColor();
-
-            if (isDrawing) {
-                ctx.beginPath();
-                ctx.moveTo(lastX, lastY);
-                ctx.lineTo(mouseX, mouseY);
-                ctx.strokeStyle = `rgb(${colorR}, ${colorG}, ${colorB})`;
-                ctx.lineWidth = 6;
-                ctx.lineCap = "round";
-                ctx.stroke();
-
-                lastX = mouseX;
-                lastY = mouseY;
-            }
-        });
-
-        document.addEventListener("touchend", () => {
-            isDrawing = false;
-        });
-
-
-        /* =========================
-           CURSOR COLOR CALCULATION
-        ========================= */
-
-        function updateCursorColor() {
-            const rect = box.getBoundingClientRect();
-
-            /*
-             * Find the closest point on the box
-             * to the mouse.
-             */
-            const closestX = Math.max(
-                rect.left,
-                Math.min(mouseX, rect.right)
-            );
-
-            const closestY = Math.max(
-                rect.top,
-                Math.min(mouseY, rect.bottom)
-            );
-
-            const dx = mouseX - closestX;
-            const dy = mouseY - closestY;
-
-            const distance = Math.sqrt(dx * dx + dy * dy);
-
-            /*
-             * 0 = directly on box
-             * 1 = far away
-             */
-            const influence = Math.max(
-                0,
-                Math.min(1, 1 - distance / 500)
-            );
-
-            /*
-             * Start white and gradually become
-             * the box's current color.
-             */
-            const r = Math.round(
-                255 + (colorR - 255) * influence
-            );
-
-            const g = Math.round(
-                255 + (colorG - 255) * influence
-            );
-
-            const b = Math.round(
-                255 + (colorB - 255) * influence
-            );
-
-            const color = `rgb(${r}, ${g}, ${b})`;
-
-            cursor.style.color = color;
-            cursor.style.background = color;
-
-            cursor.style.boxShadow = `
-                0 0 ${10 + influence * 10}px ${color},
-                0 0 ${25 + influence * 30}px ${color},
-                0 0 ${50 + influence * 70}px ${color}
-            `;
-        }
-
-        updateCursorColor();
-    </script>
-
-</body>
-</html>
+<section class="getsongbpm-credit">
+  <div class="gsb-inner">
+    <div class="gsb-headline">Powered by GetSongBPM</div>
+    <p class="gsb-copy">
+      This app uses music data from GetSongBPM &mdash; the world's largest
+      crowd-sourced BPM database. GetSongBPM gathers song tempo and key
+      information from music fans worldwide and offers it freely to developers
+      and artists through their public
+      <a href="https://getsongbpm.com/api" target="_blank" rel="noopener">API</a>.
+    </p>
+    <a class="gsb-link" href="https://getsongbpm.com/" target="_blank" rel="noopener">
+      Visit GetSongBPM &rarr;
+    </a>
+  </div>
+
+  <style>
+    .getsongbpm-credit {
+      --gsb-bg: #111318;
+      --gsb-border: #2a2f3a;
+      --gsb-text: #c7ccd9;
+      --gsb-muted: #8a90a0;
+      --gsb-accent: #7c5cff;
+      max-width: 720px;
+      margin: 2rem auto;
+      padding: 1.5rem 2rem;
+      background: var(--gsb-bg);
+      border: 1px solid var(--gsb-border);
+      border-radius: 14px;
+      color: var(--gsb-text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      line-height: 1.55;
+      text-align: left;
+    }
+    .gsb-headline {
+      font-weight: 700;
+      font-size: 1.05rem;
+      color: var(--gsb-accent);
+      letter-spacing: 0.02em;
+      margin-bottom: 0.4rem;
+    }
+    .gsb-copy {
+      margin: 0 0 0.6rem;
+      font-size: 0.95rem;
+      color: var(--gsb-muted);
+    }
+    .gsb-copy a, .gsb-link {
+      color: var(--gsb-accent);
+      text-decoration: none;
+      font-weight: 600;
+    }
+    .gsb-copy a:hover, .gsb-link:hover { text-decoration: underline; }
+    .gsb-link { font-size: 0.9rem; }
+  </style>
+</section>
